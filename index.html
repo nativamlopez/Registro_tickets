@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Solicitudes • Ticket</title>
+  <style>
+    :root{
+      --bg:#f6f7fb; --card:#fff; --stroke:#e7e9f2; --txt:#0f172a; --muted:#475569;
+      --accent:#2563eb; --shadow:0 10px 25px rgba(2,6,23,.08); --r:16px;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial;background:var(--bg);color:var(--txt);}
+    .wrap{max-width:980px;margin:0 auto;padding:22px;}
+    .top{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-bottom:12px;}
+    .brand{font-weight:900;letter-spacing:.2px}
+    .tabs{display:flex;gap:10px;flex-wrap:wrap}
+    .btn{
+      border:1px solid var(--stroke); background:#fff; color:var(--txt);
+      padding:10px 12px;border-radius:12px; cursor:pointer;
+      box-shadow: 0 1px 0 rgba(2,6,23,.04);
+    }
+    .btn.primary{background:var(--accent); border-color:transparent; color:#fff;}
+    .btn:disabled{opacity:.6; cursor:not-allowed;}
+    .card{background:var(--card);border:1px solid var(--stroke);border-radius:var(--r);box-shadow:var(--shadow);padding:16px;}
+    label{display:block;font-size:13px;color:var(--muted);margin:10px 0 6px}
+    input, textarea, select{
+      width:100%; padding:11px 12px;border-radius:12px;border:1px solid var(--stroke);
+      background:#fff;color:var(--txt); outline:none;
+    }
+    textarea{min-height:110px;resize:vertical}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    @media (max-width:820px){.grid{grid-template-columns:1fr}}
+    .note{font-size:13px;color:var(--muted);line-height:1.4}
+    .msg{margin-top:12px;padding:12px;border-radius:14px;border:1px solid var(--stroke);background:#fff}
+    .msg.ok{border-color:rgba(34,197,94,.35)}
+    .msg.warn{border-color:rgba(245,158,11,.35)}
+    .hidden{display:none}
+    .code{
+      font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+      padding:10px 12px;border-radius:12px;border:1px dashed var(--stroke);
+      background:#f8fafc;font-size:16px
+    }
+    .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+    .kvs{margin-top:10px;display:grid;gap:10px}
+    .kv{display:flex;gap:10px;flex-wrap:wrap}
+    .k{color:var(--muted);min-width:140px}
+    .badge{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid transparent}
+    .b-nuevo{background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8}
+    .b-revision{background:#f5f3ff;border-color:#ddd6fe;color:#6d28d9}
+    .b-proceso{background:#fffbeb;border-color:#fde68a;color:#92400e}
+    .b-espera{background:#fff1f2;border-color:#fecdd3;color:#be123c}
+    .b-hecho{background:#ecfdf5;border-color:#bbf7d0;color:#166534}
+    .b-cancel{background:#f1f5f9;border-color:#e2e8f0;color:#334155}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div class="brand">Sistema de Solicitudes (Ticket)</div>
+      <div class="tabs">
+        <button class="btn" id="tabCreate">Crear solicitud</button>
+        <button class="btn" id="tabCheck">Consultar estado</button>
+      </div>
+    </div>
+
+    <section class="card" id="viewCreate">
+      <div class="note">Registra tu solicitud. Al enviar, recibirás un <b>código</b> para consultar el estado.</div>
+
+      <label>Tu nombre</label>
+      <input id="c_name" placeholder="Ej: Juan Perez" />
+
+      <div class="grid">
+        <div>
+          <label>Título</label>
+          <input id="c_title" placeholder="Ej: Informe mensual de avances" />
+        </div>
+        <div>
+          <label>Prioridad</label>
+          <select id="c_priority">
+            <option>Baja</option>
+            <option selected>Media</option>
+            <option>Alta</option>
+            <option>Urgente</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div>
+          <label>Fecha límite</label>
+          <input id="c_deadline" type="date" />
+        </div>
+        <div>
+          <label>Estado (inicial)</label>
+          <input value="Nuevo" disabled />
+        </div>
+      </div>
+
+      <label>Detalle</label>
+      <textarea id="c_details" placeholder="Describe lo que necesitas (contexto, fechas, archivos, etc.)"></textarea>
+
+      <div class="row">
+        <button class="btn primary" id="btnCreate">Guardar solicitud</button>
+        <span class="note" id="createHint"></span>
+      </div>
+
+      <div class="msg ok hidden" id="createOk">
+        <div><b>Solicitud registrada.</b> Guarda este código:</div>
+        <div class="row">
+          <span class="code" id="createdCode">NV-XXXXXX</span>
+          <button class="btn" id="btnCopy">Copiar</button>
+          <button class="btn" id="btnGoCheck">Consultar ahora</button>
+        </div>
+      </div>
+
+      <div class="msg warn hidden" id="createErr"></div>
+    </section>
+
+    <section class="card hidden" id="viewCheck">
+      <div class="note">Ingresa tu <b>código</b> para ver el estado.</div>
+
+      <label>Código</label>
+      <input id="q_code" placeholder="NV-8F3K2D" />
+
+      <div class="row">
+        <button class="btn primary" id="btnCheck">Consultar</button>
+        <span class="note" id="checkHint"></span>
+      </div>
+
+      <div class="msg ok hidden" id="checkOk">
+        <div class="row" style="justify-content:space-between">
+          <div><b>Resultado</b></div>
+          <div id="statusBadge"></div>
+        </div>
+        <div class="kvs" id="checkData"></div>
+      </div>
+
+      <div class="msg warn hidden" id="checkErr"></div>
+    </section>
+
+    <div class="note" style="margin-top:14px">
+      Admin: cambia <b>status</b> y <b>admin_note</b> directamente en la Google Sheet.
+    </div>
+  </div>
+
+  <script>
+    // 1) Pega tu URL de Apps Script (termina en /exec)
+    const API_URL = "https://script.google.com/macros/s/AKfycbxItf1u1e_m7sCal3HZsAuLEuRXTAts-EqYlXvFxe-vxChJcYpHLRRtfSDrlLMO6g2XXw/exec";
+
+    const $ = (id) => document.getElementById(id);
+    const show = (el) => el.classList.remove("hidden");
+    const hide = (el) => el.classList.add("hidden");
+    const setText = (el, t) => el.textContent = t;
+
+    function setView(v){
+      if(v === "create"){ show($("viewCreate")); hide($("viewCheck")); }
+      else { hide($("viewCreate")); show($("viewCheck")); }
+      hide($("createOk")); hide($("createErr"));
+      hide($("checkOk")); hide($("checkErr"));
+      setText($("createHint"), ""); setText($("checkHint"), "");
+    }
+
+    $("tabCreate").onclick = () => setView("create");
+    $("tabCheck").onclick = () => setView("check");
+    setView("create");
+
+    // ===== JSONP helper (evita CORS en GitHub Pages) =====
+    function jsonp(url){
+      return new Promise((resolve, reject) => {
+        const cb = "cb_" + Math.random().toString(36).slice(2);
+        window[cb] = (data) => { cleanup(); resolve(data); };
+
+        const script = document.createElement("script");
+        script.src = url + (url.includes("?") ? "&" : "?") + "callback=" + cb;
+        script.onerror = () => { cleanup(); reject(new Error("Error cargando JSONP")); };
+
+        function cleanup(){
+          delete window[cb];
+          script.remove();
+        }
+
+        document.body.appendChild(script);
+      });
+    }
+
+    function qs(obj){
+      const p = new URLSearchParams();
+      for (const [k,v] of Object.entries(obj)) {
+        if (v !== undefined && v !== null && String(v).trim() !== "") p.set(k, v);
+      }
+      return p.toString();
+    }
+
+    function badgeForStatus(status){
+      const s = (status || "").toLowerCase();
+      if (s === "nuevo") return `<span class="badge b-nuevo">Nuevo</span>`;
+      if (s === "en revisión" || s === "en revision") return `<span class="badge b-revision">En revisión</span>`;
+      if (s === "en proceso") return `<span class="badge b-proceso">En proceso</span>`;
+      if (s === "esperando info" || s === "esperando información" || s === "esperando informacion") return `<span class="badge b-espera">Esperando info</span>`;
+      if (s === "hecho" || s === "finalizado") return `<span class="badge b-hecho">Hecho</span>`;
+      if (s === "cancelado") return `<span class="badge b-cancel">Cancelado</span>`;
+      return `<span class="badge b-cancel">${status || "—"}</span>`;
+    }
+
+    async function createRequest(){
+      hide($("createOk")); hide($("createErr"));
+      const requester_name = $("c_name").value.trim();
+      const title = $("c_title").value.trim();
+      const details = $("c_details").value.trim();
+      const priority = $("c_priority").value;
+      const deadline = $("c_deadline").value; // YYYY-MM-DD
+
+      if(!requester_name || !title || !details){
+        setText($("createErr"), "Completa: nombre, título y detalle.");
+        show($("createErr"));
+        return;
+      }
+
+      $("btnCreate").disabled = true;
+      setText($("createHint"), "Guardando...");
+
+      const url = API_URL + "?" + qs({
+        action: "create",
+        requester_name,
+        title,
+        details,
+        priority,
+        deadline
+      });
+
+      try{
+        const res = await jsonp(url);
+        if(res.ok){
+          setText($("createdCode"), res.code);
+          show($("createOk"));
+          setText($("createHint"), "");
+        } else {
+          setText($("createErr"), res.error || "No se pudo guardar.");
+          show($("createErr"));
+          setText($("createHint"), "");
+        }
+      } catch(err){
+        setText($("createErr"), "Error de conexión con la API.");
+        show($("createErr"));
+        setText($("createHint"), "");
+      }
+
+      $("btnCreate").disabled = false;
+    }
+
+    async function checkRequest(){
+      hide($("checkOk")); hide($("checkErr"));
+
+      const code = ($("q_code").value || "").trim().toUpperCase();
+      if(!code){
+        setText($("checkErr"), "Ingresa un código.");
+        show($("checkErr"));
+        return;
+      }
+
+      $("btnCheck").disabled = true;
+      setText($("checkHint"), "Consultando...");
+
+      const url = API_URL + "?" + qs({ action:"status", code });
+
+      try{
+        const res = await jsonp(url);
+        if(res.ok){
+          const r = res.request;
+          $("statusBadge").innerHTML = badgeForStatus(r.status);
+
+          const rows = [
+            ["Código", r.code],
+            ["Estado", r.status],
+            ["Prioridad", r.priority],
+            ["Fecha límite", r.deadline || "—"],
+            ["Solicitante", r.requester_name],
+            ["Título", r.title],
+            ["Detalle", r.details],
+            ["Nota", r.admin_note || "—"],
+            ["Creada", r.created_at ? new Date(r.created_at).toLocaleString() : "—"],
+            ["Actualizada", r.updated_at ? new Date(r.updated_at).toLocaleString() : "—"],
+          ];
+
+          const wrap = $("checkData");
+          wrap.innerHTML = "";
+          for(const [k,v] of rows){
+            const div = document.createElement("div");
+            div.className = "kv";
+            div.innerHTML = `<div class="k">${k}:</div><div class="v">${String(v)}</div>`;
+            wrap.appendChild(div);
+          }
+
+          show($("checkOk"));
+          setText($("checkHint"), "");
+        } else {
+          setText($("checkErr"), res.error || "No encontrado.");
+          show($("checkErr"));
+          setText($("checkHint"), "");
+        }
+      } catch(err){
+        setText($("checkErr"), "Error de conexión con la API.");
+        show($("checkErr"));
+        setText($("checkHint"), "");
+      }
+
+      $("btnCheck").disabled = false;
+    }
+
+    $("btnCreate").onclick = createRequest;
+    $("btnCheck").onclick = checkRequest;
+
+    $("btnCopy").onclick = async () => {
+      try{
+        await navigator.clipboard.writeText($("createdCode").textContent);
+        setText($("createHint"), "Copiado.");
+        setTimeout(()=>setText($("createHint"), ""), 1200);
+      } catch(e){
+        setText($("createHint"), "Copia manualmente el código.");
+      }
+    };
+
+    $("btnGoCheck").onclick = () => {
+      $("q_code").value = $("createdCode").textContent;
+      setView("check");
+      checkRequest();
+    };
+  </script>
+</body>
+</html>
